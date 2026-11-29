@@ -77,10 +77,25 @@ spec:
     spec:
       securityContext:
         fsGroup: 999
+      # 
+      initContainers:
+        - name: init-db-dir
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command:
+            - sh
+            - -c
+            - mkdir -p /var/lib/postgresql/data/pgdata && chown -R 999:999 /var/lib/postgresql/data
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+      #
       containers:
         - name: postgresql
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
           ports:
             - containerPort: {{ .Values.service.port }}
           envFrom:
