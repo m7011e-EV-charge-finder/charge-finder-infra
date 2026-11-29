@@ -1,0 +1,5 @@
+apiVersion: v2
+name: postgresql-chart
+description: A Helm chart for deploying PostgreSQL on Kubernetes
+version: 1.0.0
+appVersion: "16"
