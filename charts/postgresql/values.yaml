@@ -1,8 +1,5 @@
 namespace: charge-finder
 
-# temporary in order to properly reset stateful
-replicaCount: 0
-
 image:
   repository: postgres
   tag: "16"
