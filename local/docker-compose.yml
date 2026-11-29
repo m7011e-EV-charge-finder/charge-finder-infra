@@ -44,7 +44,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 20sx
+      start_period: 20s
   
 volumes:
   mongodb-data:
+  postgresql-data:

@@ -4,8 +4,7 @@ domain: group-12-m7011e-ltu.se
 
 config:
   keycloakRealm: charge-finder
-  #currently placeholder. replace later with actual postgres service
-  postgresHost: postgres
+  postgresHost: postgresql
   postgresPort: "5432"
   mongodbHost: mongodb
   mongodbPort: "27017"
