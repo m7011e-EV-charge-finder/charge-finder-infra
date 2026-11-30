@@ -77,8 +77,8 @@ spec:
     spec:
       securityContext:
         fsGroup: 999
-      appArmorProfile:
-        type: Unconfined
+        appArmorProfile:
+          type: Unconfined
       initContainers:
         - name: init-db-dir
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
