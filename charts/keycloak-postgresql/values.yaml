@@ -1,0 +1,30 @@
+namespace: charge-finder
+
+replicaCount: 1
+
+image:
+  repository: postgres
+  tag: "16"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 5432
+
+storage:
+  size: 2Gi                          
+  storageClassName: local-path
+
+config:
+  database: keycloak                # 
+  timezone: Europe/Stockholm
+  pgData: /var/lib/postgresql/data/pgdata
+
+credentialsSecret: keycloak-postgresql-credentials   
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
