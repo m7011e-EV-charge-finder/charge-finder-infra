@@ -55,11 +55,11 @@ spec:
             - name: KC_HTTP_ENABLED
               value: "true"
           readinessProbe:
-            httpGet:
-              path: /health/ready
+            tcpSocket:
               port: 8080
-            initialDelaySeconds: 30
+            initialDelaySeconds: 60
             periodSeconds: 10
+            failureThreshold: 12
           resources:
             requests:
               cpu: 250m
