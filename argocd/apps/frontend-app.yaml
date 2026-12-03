@@ -11,15 +11,13 @@ spec:
     path: charts/charge-finder-service
     helm:
       parameters:
-        - name: nameOverride
-          value: frontend
         - name: image.repository
           value: ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend
         - name: image.tag
           value: latest
         - name: service.port
           value: "80"
-        - name: containerPort
+        - name: service.targetPort
           value: "80"
   destination:
     server: https://kubernetes.default.svc
