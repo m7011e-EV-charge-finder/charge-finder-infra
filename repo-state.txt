@@ -1,0 +1,1171 @@
+==> README.md <==
+
+==> argocd/apps/frontend-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: frontend
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/charge-finder-service
+    helm:
+      parameters:
+        - name: image.repository
+          value: ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend
+        - name: image.tag
+          value: latest
+        - name: service.port
+          value: "80"
+        - name: service.targetPort
+          value: "80"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+==> argocd/apps/infra-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-infra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/cluster-infra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/apps/keycloak-postgresql.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-keycloak-postgresql    
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/keycloak-postgresql          
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/apps/keycloak.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-keycloak
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/keycloak
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/apps/mongodb-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-mongodb
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/mongodb
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/apps/postgresql-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-postgresql
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/postgresql
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/apps/redis-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-redis
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/redis
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
+==> argocd/root-app.yaml <==
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: charge-finder-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+==> charts/charge-finder-service/Chart.yaml <==
+apiVersion: v2
+name: charge-finder-service
+description: Reusable Helm chart for Charge Finder microservices
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+==> charts/charge-finder-service/templates/deployment.yaml <==
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: {{ .Release.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          {{- if or .Values.configMapRef .Values.secretRefs }}
+          envFrom:
+            {{- if .Values.configMapRef }}
+            - configMapRef:
+                name: {{ .Values.configMapRef }}
+            {{- end }}
+            {{- range .Values.secretRefs }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- end }}
+
+==> charts/charge-finder-service/templates/service.yaml <==
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+
+==> charts/charge-finder-service/values.yaml <==
+replicaCount: 1
+
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: Always
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+configMapRef: charge-finder-config
+secretRefs: []
+
+==> charts/cluster-infra/Chart.yaml <==
+apiVersion: v2
+name: cluster-infra
+description: Shared cluster ConfigMap and Ingress for Charge Finder
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+==> charts/cluster-infra/templates/configmap.yaml <==
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: charge-finder-config
+  namespace: {{ .Values.namespace }}
+data:
+  DOMAIN: {{ .Values.domain | quote }}
+  KEYCLOAK_URL: {{ printf "https://%s/auth" .Values.domain | quote }}
+  KEYCLOAK_REALM: {{ .Values.config.keycloakRealm | quote }}
+  POSTGRES_HOST: {{ .Values.config.postgresHost | quote }}
+  POSTGRES_PORT: {{ .Values.config.postgresPort | quote }}
+  MONGODB_HOST: {{ .Values.config.mongodbHost | quote }}
+  MONGODB_PORT: {{ .Values.config.mongodbPort | quote }}
+  REDIS_HOST: {{ .Values.config.redisHost | quote }}
+  REDIS_PORT: {{ .Values.config.redisPort | quote }}
+  NOBIL_API_BASE_URL: {{ .Values.config.nobilApiBaseUrl | quote }}
+
+==> charts/cluster-infra/templates/ingress.yaml <==
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: charge-finder-ingress
+  namespace: {{ .Values.namespace }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ .Values.domain }}
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ .Values.domain }}
+      http:
+        paths:
+          {{- range .Values.ingress.paths }}
+          - path: {{ .path }}
+            pathType: {{ .pathType }}
+            backend:
+              service:
+                name: {{ .serviceName }}
+                port:
+                  number: {{ .servicePort }}
+          {{- end }}
+
+==> charts/cluster-infra/values.yaml <==
+namespace: charge-finder
+
+domain: group-12-m7011e-ltu.se
+
+config:
+  keycloakRealm: charge-finder
+  postgresHost: postgresql
+  postgresPort: "5432"
+  mongodbHost: mongodb
+  mongodbPort: "27017"
+  redisHost: redis
+  redisPort: "6379"
+  nobilApiBaseUrl: https://nobil.no/api/server
+
+ingress:
+  className: traefik
+  # Keep staging while testing; switch to letsencrypt-prod once verified
+  clusterIssuer: letsencrypt-staging
+  tlsSecretName: charge-finder-tls
+  paths:
+    - path: /auth
+      pathType: Prefix
+      serviceName: keycloak
+      servicePort: 8080
+    - path: /api/users
+      pathType: Prefix
+      serviceName: user-service
+      servicePort: 80
+    - path: /api/chargers
+      pathType: Prefix
+      serviceName: charger-data-service
+      servicePort: 80
+    - path: /
+      pathType: Prefix
+      serviceName: frontend
+      servicePort: 80
+#Todo later: add /ws under ingress.path when adding live updates microservice
+
+==> charts/keycloak-postgresql/Chart.yaml <==
+apiVersion: v2
+name: keycloak-postgresql
+description: PostgreSQL for Keycloak
+type: application
+version: 0.1.0
+appVersion: "16"
+==> charts/keycloak-postgresql/templates/postgresql.yaml <==
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: keycloak-postgresql-pvc
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    app: keycloak-postgresql
+spec:
+  storageClassName: {{ .Values.storage.storageClassName }}
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-postgresql-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: keycloak-postgresql
+data:
+  POSTGRES_DB: {{ .Values.config.database | quote }}
+  PGDATA: {{ .Values.config.pgData | quote }}
+  TZ: {{ .Values.config.timezone | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-postgresql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: keycloak-postgresql
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: keycloak-postgresql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-postgresql-internal
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: keycloak-postgresql
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: keycloak-postgresql
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak-postgresql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: keycloak-postgresql
+spec:
+  serviceName: keycloak-postgresql-internal
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: keycloak-postgresql
+  template:
+    metadata:
+      labels:
+        app: keycloak-postgresql
+    spec:
+      securityContext:
+        fsGroup: 999
+        appArmorProfile:              
+          type: Unconfined
+      initContainers:
+        - name: init-db-dir
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command:
+            - sh
+            - -c
+            - mkdir -p /var/lib/postgresql/data/pgdata && chown -R 999:999 /var/lib/postgresql/data
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+      containers:
+        - name: postgresql
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          envFrom:
+            - configMapRef:
+                name: keycloak-postgresql-config
+            - secretRef:
+                name: {{ .Values.credentialsSecret }}
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: postgresql-data
+          persistentVolumeClaim:
+            claimName: keycloak-postgresql-pvc
+==> charts/keycloak-postgresql/values.yaml <==
+namespace: charge-finder
+
+replicaCount: 1
+
+image:
+  repository: postgres
+  tag: "16"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 5432
+
+storage:
+  size: 2Gi                          
+  storageClassName: local-path
+
+config:
+  database: keycloak                # 
+  timezone: Europe/Stockholm
+  pgData: /var/lib/postgresql/data/pgdata
+
+credentialsSecret: keycloak-postgresql-credentials   
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+==> charts/keycloak/Chart.yaml <==
+apiVersion: v2
+name: keycloak
+description: Keycloak identity provider for charge-finder
+type: application
+version: 0.1.0
+appVersion: "26.0"
+==> charts/keycloak/templates/keycloak.yaml <==
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: charge-finder
+  labels:
+    app: keycloak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.0
+          args: ["start"]                     # ← produktion, inte start-dev
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # --- Admin (för första starten) ---
+            - name: KEYCLOAK_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-admin-credentials
+                  key: KEYCLOAK_ADMIN
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-admin-credentials
+                  key: KEYCLOAK_ADMIN_PASSWORD
+            # --- Databasanslutning ---
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL
+              value: "jdbc:postgresql://keycloak-postgresql.charge-finder.svc.cluster.local:5432/keycloak"
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-postgresql-credentials
+                  key: POSTGRES_USER
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-postgresql-credentials
+                  key: POSTGRES_PASSWORD
+            # --- Nödvändigt för att starta i produktion utan HTTPS ---
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HTTP_RELATIVE_PATH
+              value: "/auth"
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+
+==> charts/keycloak/templates/service.yaml <==
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: keycloak
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: keycloak
+==> charts/keycloak/values.yaml <==
+namespace: charge-finder
+
+replicaCount: 1
+
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: "26.0"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+
+database:
+  host: keycloak-postgresql.charge-finder.svc.cluster.local
+  port: 5432
+  name: keycloak
+  credentialsSecret: keycloak-postgresql-credentials
+
+admin:
+  credentialsSecret: keycloak-admin-credentials
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+==> charts/mongodb/Chart.yaml <==
+apiVersion: v2
+name: mongodb
+description: MongoDB StatefulSet for Charge Finder
+type: application
+version: 0.1.0
+appVersion: "7"
+
+==> charts/mongodb/templates/mongodb.yaml <==
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-pvc
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    app: mongodb
+spec:
+  storageClassName: {{ .Values.storage.storageClassName }}
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mongodb
+data:
+  MONGO_INITDB_DATABASE: {{ .Values.config.database | quote }}
+  TZ: {{ .Values.config.timezone | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mongodb
+spec:
+  type: ClusterIP
+  ports:
+    - port: 27017
+      targetPort: 27017
+  selector:
+    app: mongodb
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-internal
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mongodb
+spec:
+  clusterIP: None
+  ports:
+    - port: 27017
+      targetPort: 27017
+  selector:
+    app: mongodb
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mongodb
+spec:
+  serviceName: mongodb-internal
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      securityContext:
+        fsGroup: 999
+      initContainers:
+        - name: init-db-dir
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: ["sh", "-c", "mkdir -p /data/db && chown -R 999:999 /data/db"]
+          volumeMounts:
+            - name: mongodb-data
+              mountPath: /data/db
+      containers:
+        - name: mongodb
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+          args:
+            - "--wiredTigerCacheSizeGB"
+            - {{ .Values.wiredTigerCacheSizeGB | quote }}
+          ports:
+            - containerPort: 27017
+          envFrom:
+            - configMapRef:
+                name: mongodb-config
+            - secretRef:
+                name: {{ .Values.credentialsSecret }}
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: mongodb-data
+              mountPath: /data/db
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: mongodb-data
+          persistentVolumeClaim:
+            claimName: mongodb-pvc
+
+==> charts/mongodb/values.yaml <==
+namespace: charge-finder
+
+image:
+  repository: mongo
+  tag: "7"
+  pullPolicy: IfNotPresent
+
+storage:
+  size: 5Gi
+  storageClassName: local-path
+
+config:
+  database: chargefinder
+  timezone: Europe/Stockholm
+
+credentialsSecret: mongodb-credentials
+
+wiredTigerCacheSizeGB: "0.35"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+==> charts/postgresql/Chart.yaml <==
+apiVersion: v2
+name: postgresql
+description: PostgreSQL StatefulSet for Charge Finder
+type: application
+version: 0.1.0
+appVersion: "16"
+==> charts/postgresql/templates/postgresql.yaml <==
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgresql-pvc
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    app: postgresql
+spec:
+  storageClassName: {{ .Values.storage.storageClassName }}
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: postgresql
+data:
+  POSTGRES_DB: {{ .Values.config.database | quote }}
+  PGDATA: {{ .Values.config.pgData | quote }}
+  TZ: {{ .Values.config.timezone | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: postgresql
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: postgresql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql-internal
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: postgresql
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: postgresql
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: postgresql
+spec:
+  serviceName: postgresql-internal
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgresql
+  template:
+    metadata:
+      labels:
+        app: postgresql
+    spec:
+      securityContext:
+        fsGroup: 999
+        appArmorProfile:
+          type: Unconfined
+      initContainers:
+        - name: init-db-dir
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command:
+            - sh
+            - -c
+            - mkdir -p /var/lib/postgresql/data/pgdata && chown -R 999:999 /var/lib/postgresql/data
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+      #
+      containers:
+        - name: postgresql
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          envFrom:
+            - configMapRef:
+                name: postgresql-config
+            - secretRef:
+                name: {{ .Values.credentialsSecret }}
+          volumeMounts:
+            - name: postgresql-data
+              mountPath: /var/lib/postgresql/data
+          ## Probe Start
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            ## END
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: postgresql-data
+          persistentVolumeClaim:
+            claimName: postgresql-pvc
+==> charts/postgresql/values.yaml <==
+namespace: charge-finder
+
+image:
+  repository: postgres
+  tag: "16"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 5432
+
+storage:
+  size: 5Gi
+  storageClassName: local-path
+
+config:
+  database: chargefinder
+  timezone: Europe/Stockholm
+  pgData: /var/lib/postgresql/data/pgdata
+
+credentialsSecret: postgresql-credentials
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+==> charts/redis/Chart.yaml <==
+apiVersion: v2
+name: redis
+description: Redis cache StatefulSet for Charge Finder
+type: application
+version: 0.1.0
+appVersion: "8"
+
+==> charts/redis/templates/redis.yaml <==
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-internal
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: redis
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+  selector:
+    app: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: redis
+spec:
+  serviceName: redis-internal
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.auth.enabled }}
+          command:
+            - sh
+            - -c
+            - >
+              exec redis-server
+              --save ""
+              --appendonly no
+              --maxmemory {{ .Values.cache.maxmemory }}
+              --maxmemory-policy {{ .Values.cache.maxmemoryPolicy }}
+              --requirepass "$REDIS_PASSWORD"
+          envFrom:
+            - secretRef:
+                name: {{ .Values.auth.credentialsSecret }}
+          {{- else }}
+          args:
+            - "--save"
+            - ""
+            - "--appendonly"
+            - "no"
+            - "--maxmemory"
+            - {{ .Values.cache.maxmemory | quote }}
+            - "--maxmemory-policy"
+            - {{ .Values.cache.maxmemoryPolicy | quote }}
+          {{- end }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.service.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+
+==> charts/redis/values.yaml <==
+namespace: charge-finder
+
+image:
+  repository: redis
+  tag: "8-alpine"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 6379
+
+# Requires the redis-credentials secret (key: REDIS_PASSWORD) in the same namespace.
+# Microservices that connect to Redis can mount redis-credentials via secretRefs.
+auth:
+  enabled: true
+  credentialsSecret: redis-credentials
+
+cache:
+  maxmemory: 256mb
+  maxmemoryPolicy: allkeys-lru
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+
+==> local/docker-compose.yml <==
+# Development infrastructure for running the databases locally. Start with:
+#   docker compose -f local/docker-compose.yml up -d
+# The credentials below are for local development only - never reuse them in the cluster.
+services:
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: local_admin
+      MONGO_INITDB_ROOT_PASSWORD: local_password
+      MONGO_INITDB_DATABASE: chargefinder
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping').ok", '--quiet']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+  redis:
+    image: redis:8-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru', '--requirepass', 'local_redis_pw']
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'local_redis_pw', '--no-auth-warning', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  postgresql:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: chargefinder
+      POSTGRES_USER: local_admin
+      POSTGRES_PASSWORD: local_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U local_admin -d chargefinder"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+  keycloak-postgresql:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: local_keycloak_admin
+      POSTGRES_PASSWORD: local_keycloak_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"        # 
+    volumes:
+      - keycloak-postgresql-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U local_keycloak_admin -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ['start-dev']        
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-postgresql:5432/keycloak
+      KC_DB_USERNAME: local_keycloak_admin
+      KC_DB_PASSWORD: local_keycloak_password
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: local_admin_pw
+    ports:
+      - '8080:8080'
+    depends_on:
+      keycloak-postgresql:
+        condition: service_healthy
+  
+volumes:
+  mongodb-data:
+  postgresql-data:
+  keycloak-postgresql-data:
