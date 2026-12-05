@@ -36,8 +36,8 @@ metadata:
 spec:
   type: ClusterIP
   ports:
-    - port: 27017
-      targetPort: 27017
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
   selector:
     app: mongodb
 ---
@@ -51,8 +51,8 @@ metadata:
 spec:
   clusterIP: None
   ports:
-    - port: 27017
-      targetPort: 27017
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
   selector:
     app: mongodb
 ---
@@ -65,7 +65,7 @@ metadata:
     app: mongodb
 spec:
   serviceName: mongodb-internal
-  replicas: 1
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
       app: mongodb
@@ -94,7 +94,7 @@ spec:
             - "--wiredTigerCacheSizeGB"
             - {{ .Values.wiredTigerCacheSizeGB | quote }}
           ports:
-            - containerPort: 27017
+            - containerPort: {{ .Values.service.port }}
           envFrom:
             - configMapRef:
                 name: mongodb-config
@@ -102,7 +102,7 @@ spec:
                 name: {{ .Values.credentialsSecret }}
           readinessProbe:
             tcpSocket:
-              port: 27017
+              port: {{ .Values.service.port }}
             initialDelaySeconds: 10
             periodSeconds: 10
           volumeMounts:

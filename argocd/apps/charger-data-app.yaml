@@ -25,6 +25,8 @@ spec:
           value: redis-credentials
         - name: secretRefs[2]
           value: nobil-api-secret
+        - name: readinessProbe.enabled
+          value: "true"
   destination:
     server: https://kubernetes.default.svc
     namespace: charge-finder
@@ -32,3 +34,5 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
