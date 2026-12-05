@@ -1,5 +1,10 @@
 namespace: charge-finder
 
+replicaCount: 1
+
+service:
+  port: 27017
+
 image:
   repository: mongo
   tag: "7"

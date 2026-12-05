@@ -2,11 +2,11 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: keycloak
-  namespace: charge-finder
+  namespace: {{ .Values.namespace }}
   labels:
     app: keycloak
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
       app: keycloak
@@ -17,39 +17,37 @@ spec:
     spec:
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.0
-          args: ["start"]                     # ← produktion, inte start-dev
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["start"]
           ports:
             - name: http
-              containerPort: 8080
+              containerPort: {{ .Values.service.port }}
           env:
-            # --- Admin (för första starten) ---
             - name: KEYCLOAK_ADMIN
               valueFrom:
                 secretKeyRef:
-                  name: keycloak-admin-credentials
+                  name: {{ .Values.admin.credentialsSecret }}
                   key: KEYCLOAK_ADMIN
             - name: KEYCLOAK_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: keycloak-admin-credentials
+                  name: {{ .Values.admin.credentialsSecret }}
                   key: KEYCLOAK_ADMIN_PASSWORD
-            # --- Databasanslutning ---
             - name: KC_DB
               value: postgres
             - name: KC_DB_URL
-              value: "jdbc:postgresql://keycloak-postgresql.charge-finder.svc.cluster.local:5432/keycloak"
+              value: "jdbc:postgresql://{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }}"
             - name: KC_DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: keycloak-postgresql-credentials
+                  name: {{ .Values.database.credentialsSecret }}
                   key: POSTGRES_USER
             - name: KC_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: keycloak-postgresql-credentials
+                  name: {{ .Values.database.credentialsSecret }}
                   key: POSTGRES_PASSWORD
-            # --- Nödvändigt för att starta i produktion utan HTTPS ---
             - name: KC_HOSTNAME_STRICT
               value: "false"
             - name: KC_HTTP_ENABLED
@@ -60,14 +58,9 @@ spec:
               value: "xforwarded"
           readinessProbe:
             tcpSocket:
-              port: 8080
+              port: {{ .Values.service.port }}
             initialDelaySeconds: 60
             periodSeconds: 10
             failureThreshold: 12
           resources:
-            requests:
-              cpu: 250m
-              memory: 512Mi
-            limits:
-              cpu: 1000m
-              memory: 1Gi
+            {{- toYaml .Values.resources | nindent 12 }}

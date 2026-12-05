@@ -1,14 +1,14 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: charge-finder-keycloak-postgresql    
+  name: charge-finder-keycloak-postgresql
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/m7011e-ev-charge-finder/charge-finder-infra.git
     targetRevision: main
-    path: charts/keycloak-postgresql          
+    path: charts/keycloak-postgresql
   destination:
     server: https://kubernetes.default.svc
     namespace: charge-finder
