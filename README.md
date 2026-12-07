@@ -4,10 +4,10 @@ Kubernetes (K3s), Helm charts, and Argo CD GitOps configuration for the **Charge
 
 ## Live Endpoints
 
-- **Frontend:** `[https://group-12-m7011e-ltu.se/](https://group-12-m7011e-ltu.se/)`
-- **Charger Data API:** `[https://group-12-m7011e-ltu.se/api/chargers](https://group-12-m7011e-ltu.se/api/chargers)`
-- **User API (Planned):** `[https://group-12-m7011e-ltu.se/api/users](https://group-12-m7011e-ltu.se/api/users)`
-- **Keycloak Auth:** `[https://group-12-m7011e-ltu.se/auth](https://group-12-m7011e-ltu.se/auth)`
+-- **Frontend:** https://group-12-m7011e-ltu.se/
+- **Charger Data API:** https://group-12-m7011e-ltu.se/api/chargers
+- **User API (Planned):** https://group-12-m7011e-ltu.se/api/users
+- **Keycloak Auth:** https://group-12-m7011e-ltu.se/auth
 
 HTTPS is terminated at the **Traefik** Ingress using **cert-manager** with the `letsencrypt-prod` `ClusterIssuer` (`charge-finder-tls` secret) and automatic renewal.
 
@@ -59,9 +59,6 @@ flowchart LR
     Client -. "WSS" .-> Ingress
     ChargerSvc -- "HTTPS" --> NobilAPI
     LiveSvc -. "WSS" .-> EnovaWS
-
-    EnovaWS ~~~ Spacer[" "]
-    style Spacer fill:none,stroke:none
 
     %% Styling (Solid border = Deployed, Dashed border = Planned)
     classDef deployed fill:#6d4c7d,stroke:#333,stroke-width:2px,color:#fff
