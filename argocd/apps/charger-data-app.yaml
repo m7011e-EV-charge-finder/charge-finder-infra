@@ -14,7 +14,7 @@ spec:
         - name: image.repository
           value: ghcr.io/m7011e-ev-charge-finder/charge-finder-data-microservice
         - name: image.tag
-          value: "96d4a681da2b5233ffad3d3df80abb8067211ca2" # image-tag
+          value: "84b43884eb02f1b2d9033dbe19e895835ff6d738" # image-tag
         - name: service.port
           value: "80"
         - name: service.targetPort
