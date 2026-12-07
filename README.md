@@ -60,7 +60,7 @@ flowchart LR
     ChargerSvc -- "HTTPS" --> NobilAPI
     LiveSvc -. "WSS" .-> EnovaWS
 
-    EnovaWS ~~~ Spacer["                 "]
+    EnovaWS ~~~ Spacer[" "]
     style Spacer fill:none,stroke:none
 
     %% Styling (Solid border = Deployed, Dashed border = Planned)
