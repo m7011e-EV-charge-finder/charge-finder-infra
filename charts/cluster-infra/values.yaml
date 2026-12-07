@@ -15,7 +15,7 @@ config:
 ingress:
   className: traefik
   # Keep staging while testing; switch to letsencrypt-prod once verified
-  clusterIssuer: letsencrypt-staging
+  clusterIssuer: letsencrypt-prod
   tlsSecretName: charge-finder-tls
   paths:
     - path: /auth
