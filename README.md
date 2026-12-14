@@ -4,12 +4,11 @@ Kubernetes (K3s), Helm charts, and Argo CD GitOps configuration for the **Charge
 
 ## Live Endpoints
 
--- **Frontend:** https://group-12-m7011e-ltu.se/
+- **Frontend:** https://group-12-m7011e-ltu.se/
 - **Charger Data API:** https://group-12-m7011e-ltu.se/api/chargers
+- **Charger Data API Docs (Swagger UI):** https://group-12-m7011e-ltu.se/api/chargers/docs
 - **User API (Planned):** https://group-12-m7011e-ltu.se/api/users
 - **Keycloak Auth:** https://group-12-m7011e-ltu.se/auth
-
-HTTPS is terminated at the **Traefik** Ingress using **cert-manager** with the `letsencrypt-prod` `ClusterIssuer` (`charge-finder-tls` secret) and automatic renewal.
 
 ## Architecture
 
@@ -23,11 +22,11 @@ flowchart LR
         %% Deployed Services
         Keycloak["Keycloak<br/>Identity & Auth (OIDC)"]
         Frontend["Frontend<br/>React SPA (Nginx)"]
-        ChargerSvc["Charger Data Microservice<br/>Node.js (NOBIL stub deployed)"]
+        ChargerSvc["Charger Data Microservice<br/>Node.js (NOBIL sync + Redis/MongoDB)"]
 
         %% Planned Services
         UserSvc["User Microservice (Planned)<br/>Profiles, Vehicles & Favourites"]
-        LiveSvc["Live Updates Microservice (Planned / Grade 4)<br/>Real-time Availability"]
+        LiveSvc["Live Updates Microservice (Planned / Advanced feature)<br/>Real-time Availability"]
 
         %% StatefulSets / Data Stores
         KeycloakDB[("Keycloak DB<br/>PostgreSQL")]
@@ -81,6 +80,26 @@ flowchart LR
 - **Dashed arrows (`-.->`)**: Asynchronous WebSocket streams.
 - **Solid vs. dashed borders**: Solid = currently deployed in K3s; dashed = planned.
 
+### C4 Model Mapping
+
+- **Level 1 — System Context:** Shows the end user's browser interacting with the Charge Finder system over HTTPS/WSS, and the system integrating with external data providers (**NOBIL REST API** for Swedish station metadata and **Enova WebSocket** for planned live availability) and **OpenStreetMap / Nominatim** (client-side tiles and reverse geocoding).
+- **Level 2 — Container View:** Represented by the components inside the `charge-finder` Kubernetes namespace: **Traefik Ingress**, **Frontend (React SPA on Nginx)**, **Charger Data Microservice (Node.js/Express)**, **Keycloak (OIDC)**, **MongoDB**, **Redis**, **PostgreSQL** (dedicated instances for Keycloak and the planned User service), and planned **User** / **Live Updates** services.
+- **Level 3 — Component View (Charger Data Microservice):** Internally structured into `src/app.js` (Express routes, query validation, cache-aside orchestration, Swagger UI), `src/services/nobil.js` (NOBIL v3 payload normalization), `src/services/sync.js` (batched `bulkWrite` upsert and 12-hour background sync), `src/db/mongo.js` (connection and index management), and `src/db/redis.js` (cache reads/writes with graceful fallback).
+
+## TLS & Certificate Management
+
+All external traffic to `group-12-m7011e-ltu.se` is encrypted via HTTPS terminated at the **Traefik** Ingress (`charts/cluster-infra/templates/ingress.yaml` and `charts/cluster-infra/values.yaml`):
+
+- **Issuer:** `cert-manager` is configured via the Ingress annotation `cert-manager.io/cluster-issuer: letsencrypt-prod`.
+- **Certificate storage:** The issued Let's Encrypt certificate and private key are stored in the `charge-finder-tls` Kubernetes `Secret` in the `charge-finder` namespace.
+- **Automatic renewal:** `cert-manager` monitors certificate expiration and automatically renews `charge-finder-tls` via ACME before expiry without manual intervention or pod restarts.
+
+## Privacy, GDPR & Ethical Considerations:
+
+- **Data Minimization:** Browsing and filtering EV charging stations works without creating an account or logging in. The Charger Data database stores only public station metadata from NOBIL—no user location history, search logs, or personal identifiers are persisted. When using the **Find me** feature, the browser reverse-geocodes coordinates client-side via OpenStreetMap Nominatim and sends only the resolved city name (e.g., `Luleå`) to `/api/chargers`.
+- **User Consent:** Location access is strictly opt-in via the browser's native `navigator.geolocation.getCurrentPosition` permission prompt when the user explicitly clicks **Find me**. Authentication via Keycloak (OIDC with PKCE `S256`) is optional for browsing and only initiated when the user clicks **Sign in**.
+- **Ethical & Societal Considerations:** Keeping core charger discovery accessible without mandatory registration avoids unnecessary tracking and lowers barriers for EV drivers. Surfacing station access attributes (`isCompanyOnly`, `open24h`, connector types, and payment methods) helps drivers avoid arriving at restricted or incompatible stations, reducing range anxiety and wasted trips.
+
 ## Repository Structure
 
 ```text
@@ -101,7 +120,7 @@ local/
 
 ## GitOps Deployment (Argo CD)
 
-All cluster resources in the `charge-finder` namespace are reconciled automatically from `main` via `argocd/root-app.yaml`. Service CI workflows build and push container images to GHCR and update the `image.tag` parameter in `argocd/apps/`, triggering an automatic Argo CD sync.
+All cluster resources in the `charge-finder` namespace are reconciled automatically from `main` via `argocd/root-app.yaml`. Service CI workflows build and push container images to GHCR and open a PR updating `image.tag` in `argocd/apps/`. Merging that PR triggers an automatic Argo CD sync.
 
 > **Secrets:** Database, Redis, Keycloak, and NOBIL API credentials are stored as Kubernetes `Secret` objects in the `charge-finder` namespace and are never committed to Git.
 
