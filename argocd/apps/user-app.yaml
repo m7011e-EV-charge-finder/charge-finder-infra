@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: user-service # must match serviceName in the Ingress
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-EV-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/charge-finder-service
+    helm:
+      parameters:
+        - name: image.repository
+          value: ghcr.io/m7011e-ev-charge-finder/charge-finder-user-microservice
+        - name: image.tag
+          value: "latest"
+        - name: service.port
+          value: "80"
+        - name: service.targetPort
+          value: "3000"
+        - name: secretRefs[0]
+          value: postgresql-credentials
+        - name: readinessProbe.enabled
+          value: "true"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
