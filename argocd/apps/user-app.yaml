@@ -18,7 +18,7 @@ spec:
         - name: service.port
           value: "80"
         - name: service.targetPort
-          value: "3000"
+          value: "3001"
         - name: secretRefs[0]
           value: postgresql-credentials
         - name: readinessProbe.enabled
