@@ -7,7 +7,8 @@ Kubernetes (K3s), Helm charts, and Argo CD GitOps configuration for the **Charge
 - **Frontend:** https://group-12-m7011e-ltu.se/
 - **Charger Data API:** https://group-12-m7011e-ltu.se/api/chargers
 - **Charger Data API Docs (Swagger UI):** https://group-12-m7011e-ltu.se/api/chargers/docs
-- **User API (Planned):** https://group-12-m7011e-ltu.se/api/users
+- **User API:** https://group-12-m7011e-ltu.se/api/users
+- **User API Docs (Swagger UI):** https://group-12-m7011e-ltu.se/api/users/docs
 - **Keycloak Auth:** https://group-12-m7011e-ltu.se/auth
 
 ## Architecture
@@ -23,9 +24,9 @@ flowchart LR
         Keycloak["Keycloak<br/>Identity & Auth (OIDC)"]
         Frontend["Frontend<br/>React SPA (Nginx)"]
         ChargerSvc["Charger Data Microservice<br/>Node.js (NOBIL sync + Redis/MongoDB)"]
+        UserSvc["User Microservice<br/>Profiles, Vehicles & Favourites"]
 
         %% Planned Services
-        UserSvc["User Microservice (Planned)<br/>Profiles, Vehicles & Favourites"]
         LiveSvc["Live Updates Microservice (Planned / Advanced feature)<br/>Real-time Availability"]
 
         %% StatefulSets / Data Stores
@@ -69,9 +70,9 @@ flowchart LR
     classDef db fill:#9fc5e8,stroke:#333,color:#000
     classDef external fill:#f1c232,stroke:#333,color:#000
 
-    class Frontend,ChargerSvc deployed
+    class Frontend,ChargerSvc,UserSvc deployed
     class Keycloak auth
-    class UserSvc,LiveSvc planned
+    class LiveSvc planned
     class KeycloakDB,UserDB,ChargerDB,Redis db
     class NobilAPI,EnovaWS external
 ```
@@ -82,9 +83,10 @@ flowchart LR
 
 ### C4 Model Mapping
 
-- **Level 1 — System Context:** Shows the end user's browser interacting with the Charge Finder system over HTTPS/WSS, and the system integrating with external data providers (**NOBIL REST API** for Swedish station metadata and **Enova WebSocket** for planned live availability) and **OpenStreetMap / Nominatim** (client-side tiles and reverse geocoding).
-- **Level 2 — Container View:** Represented by the components inside the `charge-finder` Kubernetes namespace: **Traefik Ingress**, **Frontend (React SPA on Nginx)**, **Charger Data Microservice (Node.js/Express)**, **Keycloak (OIDC)**, **MongoDB**, **Redis**, **PostgreSQL** (dedicated instances for Keycloak and the planned User service), and planned **User** / **Live Updates** services.
-- **Level 3 — Component View (Charger Data Microservice):** Internally structured into `src/app.js` (Express routes, query validation, cache-aside orchestration, Swagger UI), `src/services/nobil.js` (NOBIL v3 payload normalization), `src/services/sync.js` (batched `bulkWrite` upsert and 12-hour background sync), `src/db/mongo.js` (connection and index management), and `src/db/redis.js` (cache reads/writes with graceful fallback).
+- **Level 1 — System Context:** Shows the end user's browser interacting with the Charge Finder system over HTTPS/WSS, and the system integrating with external data providers (NOBIL REST API for Swedish station metadata and Enova WebSocket for planned live availability) and OpenStreetMap / Nominatim (client-side tiles and reverse geocoding).
+- **Level 2 — Container View:** Represented by the components inside the charge-finder Kubernetes namespace: Traefik Ingress, Frontend (React SPA on Nginx), Charger Data Microservice (Node.js/Express), User Microservice (Node.js/Express), Keycloak (OIDC), MongoDB, Redis, PostgreSQL (dedicated instances for Keycloak and the User service), and the planned Live Updates service.
+- **Level 3 — Component View (Charger Data Microservice):** Internally structured into src/app.js (Express routes, query validation, cache-aside orchestration, Swagger UI), src/services/nobil.js (NOBIL v3 payload normalization), src/services/sync.js (batched bulkWrite upsert and 12-hour background sync), src/db/mongo.js (connection and index management), and src/db/redis.js (cache reads/writes with graceful fallback).
+- **Level 3 - Component View (User Microservice):** Internally structured into src/app.js (Express routes, input validation, Swagger UI), src/middleware/auth.js (Keycloak JWKS JWT verification and realm role check), src/db/postgres.js (ownership-scoped Drizzle queries and startup migrations), and src/db/schema.js (users, vehicles, and favourite_chargers with cascading deletes).
 
 ## TLS & Certificate Management
 
@@ -94,11 +96,12 @@ All external traffic to `group-12-m7011e-ltu.se` is encrypted via HTTPS terminat
 - **Certificate storage:** The issued Let's Encrypt certificate and private key are stored in the `charge-finder-tls` Kubernetes `Secret` in the `charge-finder` namespace.
 - **Automatic renewal:** `cert-manager` monitors certificate expiration and automatically renews `charge-finder-tls` via ACME before expiry without manual intervention or pod restarts.
 
-## Privacy, GDPR & Ethical Considerations:
+## Privacy, GDPR & Ethical Considerations
 
-- **Data Minimization:** Browsing and filtering EV charging stations works without creating an account or logging in. The Charger Data database stores only public station metadata from NOBIL—no user location history, search logs, or personal identifiers are persisted. When using the **Find me** feature, the browser reverse-geocodes coordinates client-side via OpenStreetMap Nominatim and sends only the resolved city name (e.g., `Luleå`) to `/api/chargers`.
+- **Data Minimization:** Browsing and filtering EV charging stations works without creating an account or logging in. The Charger Data database stores only public station metadata from NOBIL—no user location history, search logs, or personal identifiers are persisted. When using the Find me feature, the browser reverse-geocodes coordinates client-side via OpenStreetMap Nominatim and sends only the resolved city name (e.g., Luleå) to /api/chargers. For signed-in users, user-service stores only the opaque Keycloak sub identifier along with preferences, vehicles, and favourite station IDs (no email, name, or password in PostgreSQL).
 - **User Consent:** Location access is strictly opt-in via the browser's native `navigator.geolocation.getCurrentPosition` permission prompt when the user explicitly clicks **Find me**. Authentication via Keycloak (OIDC with PKCE `S256`) is optional for browsing and only initiated when the user clicks **Sign in**.
-- **Ethical & Societal Considerations:** Keeping core charger discovery accessible without mandatory registration avoids unnecessary tracking and lowers barriers for EV drivers. Surfacing station access attributes (`isCompanyOnly`, `open24h`, connector types, and payment methods) helps drivers avoid arriving at restricted or incompatible stations, reducing range anxiety and wasted trips.
+- **Right to Deletion of Account and Data:** Users can remove their saved preferences, vehicles, and favourites independently via Delete my data (DELETE /api/users/me, cascading in PostgreSQL), or delete both their application data and their Keycloak login via Delete my account (data deletion followed by Keycloak's delete_account action).
+- **Ethical & Societal Considerations:** Keeping core charger discovery accessible without mandatory registration avoids unnecessary tracking and lowers barriers for EV drivers. Surfacing station access attributes (isCompanyOnly, open24h, connector types, and payment methods) helps drivers avoid arriving at restricted or incompatible stations, reducing range anxiety and wasted trips.
 
 ## Repository Structure
 
