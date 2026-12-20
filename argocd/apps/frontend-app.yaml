@@ -14,7 +14,7 @@ spec:
         - name: image.repository
           value: ghcr.io/m7011e-ev-charge-finder/charge-finder-frontend
         - name: image.tag
-          value: c208fab0a7ec09d4ec2de63856cdbabeb990b9c2
+          value: 4b7983c0dff7bd3196d9f46d569347a521146967
         - name: service.port
           value: "80"
         - name: service.targetPort
