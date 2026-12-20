@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: live-updates-service # must match serviceName in Ingress
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/m7011e-EV-charge-finder/charge-finder-infra.git
+    targetRevision: main
+    path: charts/charge-finder-service
+    helm:
+      parameters:
+        - name: image.repository
+          value: ghcr.io/m7011e-ev-charge-finder/charge-finder-live-updates
+        - name: image.tag
+          value: "latest" # image-tag
+        - name: service.port
+          value: "80"
+        - name: service.targetPort
+          value: "3002"
+        - name: secretRefs[0]
+          value: redis-credentials
+        - name: secretRefs[1]
+          value: live-updates-secret
+        - name: readinessProbe.enabled
+          value: "true"
+        - name: resources.limits.memory
+          value: "512Mi"
+        - name: resources.limits.cpu
+          value: "500m"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: charge-finder
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

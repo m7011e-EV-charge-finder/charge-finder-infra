@@ -30,8 +30,11 @@ ingress:
       pathType: Prefix
       serviceName: charger-data-service
       servicePort: 80
+    - path: /api/live
+      pathType: Prefix
+      serviceName: live-updates-service
+      servicePort: 80
     - path: /
       pathType: Prefix
       serviceName: frontend
       servicePort: 80
-#Todo later: add /ws under ingress.path when adding live updates microservice
