@@ -4,6 +4,7 @@ flowchart LR
 
     subgraph K3s["K3s Cluster (Internal ClusterIP Network — HTTP)"]
         Traefik["Traefik Ingress<br/>TLS Termination<br/>group-12-m7011e-ltu.se"]
+        Frontend["frontend (/)<br/>React SPA (Nginx)"]
         KC["Keycloak (/auth)<br/>OIDC Provider & JWKS"]
         UserSvc["user-service (/api/users)<br/>JWT Verify · Role Check · sub Scope<br/>Drizzle Parameterized Queries"]
         ChargerSvc["charger-data-service (/api/chargers)<br/>Field-by-Field Filter + escapeRegex"]
@@ -15,13 +16,14 @@ flowchart LR
 
     CM -. "ACME auto-renew" .-> Traefik
     Browser -- "HTTPS (TLS)" --> Traefik
+    Traefik -- "/ (SPA)" --> Frontend
     Traefik -- "/auth" --> KC
     Traefik -- "/api/users (Bearer JWT)" --> UserSvc
     Traefik -- "/api/chargers" --> ChargerSvc
     Traefik -- "/api/live (SSE)" --> LiveSvc
     UserSvc -- "JWKS verify" --> KC
-    UserSvc --> DBs
-    ChargerSvc --> DBs
-    LiveSvc --> DBs
+    UserSvc -- "ClusterIP + pg creds" --> DBs
+    ChargerSvc -- "ClusterIP + mongo/redis auth" --> DBs
+    LiveSvc -- "ClusterIP + redis auth" --> DBs
     ChargerSvc -- "HTTPS" --> Nobil
     LiveSvc -. "WSS" .-> Nobil
