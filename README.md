@@ -48,16 +48,21 @@ flowchart LR
         LiveSvc --> Redis
     end
 
+    subgraph Mon["Kubernetes Cluster (namespace: monitoring)"]
+        PromGrafana["kube-prometheus-stack<br/>Prometheus & Grafana (port-forward)"]
+    end
+
     NobilREST["NOBIL REST API<br/>(External)"]
     NobilRT["NOBIL Real-time WebSocket<br/>(External)"]
 
     Client -- "HTTPS / SSE" --> Ingress
     ChargerSvc -- "HTTPS" --> NobilREST
     LiveSvc -. "WSS (push deltas)" .-> NobilRT
+    PromGrafana -. "metrics scrape" .-> K8s
 ```
 
 - **Solid arrows (`-->`)**: Synchronous HTTP / SSE / database calls (including JWT/JWKS verification).
-- **Dashed arrows (`-.->`)**: Upstream WebSocket delta ingestion into live-updates-service.
+- **Dashed arrows (`-.->`)**: Asynchronous upstream WebSocket delta ingestion or Prometheus metric scraping.
 
 ### C4 Model Mapping
 
@@ -93,6 +98,7 @@ All external traffic to `group-12-m7011e-ltu.se` is encrypted via HTTPS terminat
 argocd/
   root-app.yaml          # App-of-Apps entry point (syncs argocd/apps/)
   apps/                  # Argo CD Application manifests (auto-sync + prune + selfHeal)
+    monitoring-app.yaml  # kube-prometheus-stack (Prometheus + Grafana, no Ingress)
 charts/
   charge-finder-service/ # Reusable Helm chart for frontend & backend microservices
   cluster-infra/         # Shared ConfigMap (charge-finder-config) and Traefik Ingress
@@ -109,6 +115,18 @@ load/
 local/
   docker-compose.yml     # Local development stack (MongoDB, Redis, PostgreSQL, Keycloak)
 ```
+
+## Monitoring (Argo CD + `port-forward`)
+
+Cluster and workload observability is managed via GitOps using `argocd/apps/monitoring-app.yaml` (`kube-prometheus-stack` in the `monitoring` namespace, with Alertmanager and control-plane scrapers disabled for a lean K3s footprint). Grafana is intentionally kept off the public Ingress and uses `grafana-admin-credentials` (`admin.existingSecret`).
+
+```bash
+kubectl --kubeconfig ~/.kube/config -n argocd get app monitoring
+kubectl --kubeconfig ~/.kube/config -n monitoring get pods
+kubectl --kubeconfig ~/.kube/config -n monitoring port-forward svc/monitoring-grafana 3005:80
+```
+
+*(Note: verify the exact Grafana `Service` name once the release is up—`kube-prometheus-stack` often names it `monitoring-grafana`, though release naming can vary slightly depending on chart defaults.)*
 
 ## GitOps Deployment (Argo CD) & Load Testing
 
