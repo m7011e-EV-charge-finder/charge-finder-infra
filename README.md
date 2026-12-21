@@ -126,8 +126,6 @@ kubectl --kubeconfig ~/.kube/config -n monitoring get pods
 kubectl --kubeconfig ~/.kube/config -n monitoring port-forward svc/monitoring-grafana 3005:80
 ```
 
-*(Note: verify the exact Grafana `Service` name once the release is up—`kube-prometheus-stack` often names it `monitoring-grafana`, though release naming can vary slightly depending on chart defaults.)*
-
 ## GitOps Deployment (Argo CD) & Load Testing
 
 Cluster resources in charge-finder renew automatically from main via `argocd/root-app.yaml`, with CI opening PRs to update image.tag in `argocd/apps/`.
