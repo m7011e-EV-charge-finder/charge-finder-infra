@@ -31,8 +31,8 @@ spec:
           value: "1Gi"
         - name: resources.limits.cpu
           value: "500m"
-        - name: replicaCount
-          value: "3"
+        #- name: replicaCount
+          #value: "3"
   destination:
     server: https://kubernetes.default.svc
     namespace: charge-finder
