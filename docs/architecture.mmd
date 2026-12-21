@@ -38,13 +38,15 @@ flowchart LR
     end
 
     %% External Services
+    OsmNominatim["OpenStreetMap / Nominatim<br/>(Tiles & Reverse Geocode)"]
     NobilREST["NOBIL REST API<br/>(External)"]
     NobilRT["NOBIL Real-time WebSocket<br/>(External)"]
 
     Client -- "HTTPS / SSE" --> Ingress
+    Client -. "HTTPS (tiles / geocode)" .-> OsmNominatim
     ChargerSvc -- "HTTPS" --> NobilREST
     LiveSvc -. "WSS (push deltas)" .-> NobilRT
-    PromGrafana -. "metrics scrape" .-> K8s
+    PromGrafana -. "metrics scrape" .-> Ingress
 
     NobilRT ~~~ Spacer[" "]
     style Spacer fill:none,stroke:none
@@ -59,5 +61,5 @@ flowchart LR
     class Frontend,ChargerSvc,UserSvc,LiveSvc deployed
     class Keycloak auth
     class KeycloakDB,UserDB,ChargerDB,Redis db
-    class NobilREST,NobilRT external
+    class OsmNominatim,NobilREST,NobilRT external
     class PromGrafana monitoring
