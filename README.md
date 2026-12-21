@@ -16,10 +16,17 @@ Kubernetes (K3s), Helm charts, and Argo CD GitOps configuration for the **Charge
 
 ## Architecture
 
+### Architecture diagram:
 ![Charge Finder Architecture](docs/architecture.png)
 
 - **Solid arrows (`-->`)**: Synchronous HTTP / SSE / database calls (including JWT/JWKS verification).
 - **Dashed arrows (`-.->`)**: Asynchronous upstream WebSocket delta ingestion or Prometheus metric scraping.
+
+### CI/CD Pipeline diagram:
+![CI/CD Pipeline](docs/cicd.png)
+
+### Schema diagram:
+![Database Schema](docs/db-schema.png)
 
 ### C4 Model Mapping
 
@@ -64,6 +71,10 @@ charts/
   mongodb/               # MongoDB 7 StatefulSet (EV charger data)
   postgresql/            # PostgreSQL 16 StatefulSet (user profiles, vehicles, favourites)
   redis/                 # Redis 8 StatefulSet (API cache, live cache & Pub/Sub)
+docs/
+  architecture.{mmd,png} # System architecture diagram
+  cicd.{mmd,png}         # GitHub Actions -> GHCR -> Argo CD flow
+  db-schema.{mmd,png}    # PostgreSQL & MongoDB schema diagram
 load/
   system-load.js         # k6 Phase 1 & Phase 2 load/saturation/SSE script
   gen-table.mjs          # Markdown summary table generator

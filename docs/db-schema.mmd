@@ -27,11 +27,13 @@ erDiagram
         string city "indexed"
         string street
         string zipcode
+        string countryCode
         geojson location "Point (2dsphere index)"
         string_array connectors "multikey index"
         number maxPowerKw "indexed"
         number numberOfPoints "indexed"
         boolean open24h "indexed"
+        string availabilityLabel
         string_array paymentMethods "multikey index"
         boolean isCompanyOnly "indexed"
         date updatedAt
@@ -39,4 +41,4 @@ erDiagram
 
     users ||--o{ vehicles : "owns"
     users ||--o{ favourite_chargers : "bookmarks"
-    favourite_chargers }o--|| chargers_mongodb : "references via charger_id"
+    favourite_chargers }o..o| chargers_mongodb : "logical ref via charger_id (no FK)"
