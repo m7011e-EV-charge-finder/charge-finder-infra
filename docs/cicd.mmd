@@ -1,0 +1,9 @@
+flowchart LR
+    Dev["Developer<br/>PR / Push to main"] --> GHA["GitHub Actions<br/>(App Repos)"]
+    GHA --> Test["Install & Test<br/>Vitest + V8 / Oxlint + Build"]
+    Test --> GHCR["Push Docker Image<br/>ghcr.io/m7011e-ev-charge-finder/*<br/>(tagged with git SHA)"]
+    GHCR --> Bot["Dispatcher Bot<br/>(GitHub App Token)"]
+    Bot --> PR["Open PR in charge-finder-infra<br/>Update image.tag in argocd/apps/*.yaml"]
+    PR --> Main["Merge to main"]
+    Main --> Argo["Argo CD<br/>charge-finder-root (App-of-Apps)<br/>auto-sync · prune · selfHeal"]
+    Argo --> K3s["K3s Cluster (charge-finder)<br/>Helm Rollout + /health Probes"]

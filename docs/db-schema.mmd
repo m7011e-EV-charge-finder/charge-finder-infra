@@ -1,0 +1,42 @@
+erDiagram
+    users {
+        text id PK "Keycloak sub (no email/name)"
+        text preferred_payment "nullable"
+        timestamptz created_at
+    }
+
+    vehicles {
+        uuid id PK
+        text user_id FK "ON DELETE CASCADE"
+        text name
+        text connector_type
+        real min_power_kw
+        timestamptz created_at
+    }
+
+    favourite_chargers {
+        uuid id PK
+        text user_id FK "ON DELETE CASCADE"
+        text charger_id "NOBIL ID (unique with user_id)"
+        timestamptz created_at
+    }
+
+    chargers_mongodb {
+        string id PK "NOBIL ID (unique index)"
+        string name
+        string city "indexed"
+        string street
+        string zipcode
+        geojson location "Point (2dsphere index)"
+        string_array connectors "multikey index"
+        number maxPowerKw "indexed"
+        number numberOfPoints "indexed"
+        boolean open24h "indexed"
+        string_array paymentMethods "multikey index"
+        boolean isCompanyOnly "indexed"
+        date updatedAt
+    }
+
+    users ||--o{ vehicles : "owns"
+    users ||--o{ favourite_chargers : "bookmarks"
+    favourite_chargers }o--|| chargers_mongodb : "references via charger_id"
