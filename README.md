@@ -28,6 +28,9 @@ Kubernetes (K3s), Helm charts, and Argo CD GitOps configuration for the **Charge
 ### Schema diagram:
 ![Database Schema](docs/db-schema.png)
 
+### TLS Security diagram
+![TLS Security](docs/security.png)
+
 ### C4 Model Mapping
 
 - **Level 1 — System Context:** End users browse stations over HTTPS and subscribe to SSE live updates; external integrations include NOBIL REST (catalog metadata), NOBIL Real-time WebSocket (push-only availability deltas), and OpenStreetMap / Nominatim (client-side tiles and reverse geocoding).
@@ -47,6 +50,7 @@ All external traffic to `group-12-m7011e-ltu.se` is encrypted via HTTPS terminat
 - **Issuer:** `cert-manager` is configured via the Ingress annotation `cert-manager.io/cluster-issuer: letsencrypt-prod`.
 - **Certificate storage:** The issued Let's Encrypt certificate and private key are stored in the `charge-finder-tls` Kubernetes `Secret` in the `charge-finder` namespace.
 - **Automatic renewal:** `cert-manager` monitors certificate expiration and automatically renews `charge-finder-tls` via ACME before expiry without manual intervention or pod restarts.
+- **Internal hops:** Traffic behind Traefik travels over internal ClusterIP HTTP (no mTLS/service-mesh encryption), mitigated by ClusterIP isolation, Keycloak JWT/JWKS verification, ownership-scoped queries, and database/Redis credentials; external NOBIL calls use HTTPS/WSS.
 
 ## Privacy, GDPR & Ethical Considerations
 
@@ -75,6 +79,7 @@ docs/
   architecture.{mmd,png} # System architecture diagram
   cicd.{mmd,png}         # GitHub Actions -> GHCR -> Argo CD flow
   db-schema.{mmd,png}    # PostgreSQL & MongoDB schema diagram
+  security.{mmd,png}     # TLS termination, OIDC/JWT & ClusterIP flow
 load/
   system-load.js         # k6 Phase 1 & Phase 2 load/saturation/SSE script
   gen-table.mjs          # Markdown summary table generator
