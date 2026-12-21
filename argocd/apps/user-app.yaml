@@ -23,6 +23,8 @@ spec:
           value: postgresql-credentials
         - name: readinessProbe.enabled
           value: "true"
+        - name: replicaCount
+          value: "3"
   destination:
     server: https://kubernetes.default.svc
     namespace: charge-finder
