@@ -52,7 +52,7 @@ This write-up covers **Phase 1** (pre-scaling baseline) and **Phase 2** (live-up
 | Overall `p(95)` | 52.1–53.7 ms | 56.3–71.0 ms | 52.2 ms | 52.5 ms | 192.8 ms | 55.9 ms |
 | Charger `p(95)` | 52.0–53.2 ms | 53.9–55.2 ms | 52.0 ms | 52.2 ms | 51.6 ms | 52.9 ms |
 | User `p(95)` / `max` | 67.3–85.4 / 325.0–1,100.5 ms | 95.1–123.8 / 404.9–756.1 ms | 107.0 / 989.2 ms | 116.8 / 1,762.3 ms | 661.2 / 2,381.0 ms | 117.7 / 718.0 ms |
-| Live avail. `p(95)` | 29.2–29.4 ms | 30.2–31.1 ms | 29.5 ms | 30.7 ms | 28.6 ms | 29.8 ms |
+| Live avail. `p(95)` | 29.2–29.5 ms | 30.2–31.1 ms | 29.5 ms | 30.7 ms | 28.6 ms | 29.8 ms |
 | Live stream TTFB `p(95)` | — | — | — | — | 39.8 ms | 43.8 ms |
 
 *\*In both `stress` runs, failures and `max` `http_req_duration` (~15,001 ms) come from intentional 15-second client-side SSE timeouts in `liveStreams()`.*
@@ -75,18 +75,19 @@ This write-up covers **Phase 1** (pre-scaling baseline) and **Phase 2** (live-up
 ### Baseline Runs (1r vs. 3r)
 | Run | Duration | Requests | Overall `p(95)` | User `p(95)` / `max` | Checks (`pass`/`fail`) |
 | --- | --- | --- | --- | --- | --- |
-| `baseline-1r` run1 | 87.0 s | 1,680 | 52.2 ms | 85.4 / 325.0 ms | 1,679 / 0 |
+| `baseline-1r` run1 | 87.2 s | 1,586 | 53.7 ms | 83.8 / 1,100.5 ms | 1,585 / 0 |
 | `baseline-1r` run2 | 86.9 s | 1,643 | 52.1 ms | 67.3 / 542.7 ms | 1,642 / 0 |
-| `baseline-1r` run3 | 87.2 s | 1,586 | 53.7 ms | 83.8 / 1,100.5 ms | 1,585 / 0 |
+| `baseline-1r` run3 | 87.0 s | 1,680 | 52.2 ms | 85.4 / 325.0 ms | 1,679 / 0 |
 | `baseline-3r` run1 | 86.9 s | 1,659 | 56.3 ms | 95.1 / 756.1 ms | 1,658 / 0 |
 | `baseline-3r` run2 | 87.7 s | 1,670 | 58.6 ms | 105.3 / 404.9 ms | 1,669 / 0 |
 | `baseline-3r` run3 | 87.2 s | 1,655 | 71.0 ms | 123.8 / 729.7 ms | 1,654 / 0 |
 
+
 ## 5. Takeaways & Bottlenecks
 - **Cache-aside keeps `charger-data-service` flat:** Redis handles most charger reads across every profile, keeping `p(95)` around `51–55 ms` even at 515 max VUs.
 - **`live-updates-service` overhead stays low:** Snapshot `p(95)` stayed between `28.6–31.1 ms`, and SSE TTFB `p(95)` stayed around `39.8–43.8 ms`.
-- **Where `3r` actually helped:** Under steady-state `baseline` (`n = 3`), `3r` didn't show a clear `p(95)` improvement over `1r`. Under `stress` + SSE, however, `user-service` tail latency was noticeably lower at `3r` (`117.7 ms` `p(95)`, `718.0 ms` max) than at `1r` (`661.2 ms` `p(95)`, `2,381.0 ms` max).
-- **Noise & outliers:** Occasional `user-service` failures are rare and largely reflect favourite-toggle contention on the shared service account, while `http_req_blocked` still shows an isolated `~5.06–5.09 s` `max` connection stall.
+- **Where `3r` actually helped:** Under steady-state `baseline` (`n = 3`), `3r` didn't show a clear `p(95)` improvement over `1r`. Under `stress` + SSE (`n = 1` per scale), however, `user-service` tail latency was noticeably lower at `3r` (`117.7 ms` `p(95)`, `718.0 ms` max) than at `1r` (`661.2 ms` `p(95)`, `2,381.0 ms` max).
+- **Noise & outliers:** Occasional `user-service` failures are rare and largely reflect favourite-toggle contention on the shared service account, while `http_req_blocked` still shows an isolated `~5.06–5.09 s` `max` connection stall. In `saturation` (`n = 1` per scale), `3r` reduced overall errors (`0.004%` / 1 vs. `0.03%` / 9) even though `user-service` `p(95)` / `max` ticked up (`116.8 / 1,762.3 ms` vs. `107.0 / 989.2 ms`).
 
 ## 6. Limitations
 - **Shared service-account auth:** Using `client_credentials` introduces artificial favourite-toggle collisions and skips interactive login flows.
@@ -96,8 +97,8 @@ This write-up covers **Phase 1** (pre-scaling baseline) and **Phase 2** (live-up
 - **Single-VM boundary:** Because all replicas run on one VM (`m7011e-vm-12`), these results cannot show survival against VM or host loss.
 - **Alternative explanations for `stress-1r` vs. `stress-3r`:** The `661.2 ms` vs. `117.7 ms` `user-service` `p(95)` difference could also be a sign of post-revert timing drift, shared-VM CPU/memory contention (`m7011e-vm-12`), Redis/TLS variance, or `user-service` not overriding the chart's `256Mi` memory limit.
 
-## 7. Grade 5 — Scientific Evaluation Summary
+## 7. Scientific Evaluation Summary
 - **5.1 Question & hypothesis:** Does scaling stateless backends from `1r` to `3r` lower `p(95)` latency or failure rates under repeated `baseline` trials (`n = 3`) and paired `saturation`/`stress` checks? Expected effect: little change under `baseline`, with lower `user-service` tail latency under SSE `stress`. Success criterion: keep interactive browsing/API `p(95)` well under 1 s (and `user-service` under 1.5 s) with `0` failed `check()` assertions and transparent variance.
 - **5.2 Method & harness:** Driven by `load/system-load.js` (with ramp warm-ups and jittered think times) and Argo CD GitOps rollouts/rollbacks on `argocd/apps/{charger-data,live-updates,user}-app.yaml`. Reset policy: revert `replicaCount` via PR to `main`, wait for `1/1` READY, then run post-revert checks.
 - **5.3 Results:** See Section 4, backed by `load/results/` and reproducible with `load/gen-table.mjs`.
-- **5.4 Conclusion:** Horizontal scaling mainly acted as a tail-latency buffer for `user-service` under SSE `stress` rather than speeding up cached reads—and as noted in Section 6, single-VM replicas don't establish host-level resilience.
+- **5.4 Conclusion:** Horizontal scaling mainly acted as a tail-latency buffer for `user-service` under the single SSE `stress` run (`n = 1`) rather than speeding up cached reads—and as noted in Section 6, single-VM replicas don't establish host-level resilience.
