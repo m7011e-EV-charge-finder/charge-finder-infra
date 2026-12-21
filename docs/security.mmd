@@ -1,0 +1,27 @@
+flowchart LR
+    Browser["Client Browser<br/>React SPA + keycloak-js (PKCE S256)"]
+    CM["cert-manager<br/>ClusterIssuer: letsencrypt-prod<br/>Secret: charge-finder-tls"]
+
+    subgraph K3s["K3s Cluster (Internal ClusterIP Network — HTTP)"]
+        Traefik["Traefik Ingress<br/>TLS Termination<br/>group-12-m7011e-ltu.se"]
+        KC["Keycloak (/auth)<br/>OIDC Provider & JWKS"]
+        UserSvc["user-service (/api/users)<br/>JWT Verify · Role Check · sub Scope<br/>Drizzle Parameterized Queries"]
+        ChargerSvc["charger-data-service (/api/chargers)<br/>Field-by-Field Filter + escapeRegex"]
+        LiveSvc["live-updates-service (/api/live)<br/>ID Regex Validation + SSE"]
+        DBs[("PostgreSQL · MongoDB · Redis<br/>K8s Secrets (No Public Ingress)")]
+    end
+
+    Nobil["External NOBIL APIs<br/>REST (HTTPS) · Real-time (WSS)"]
+
+    CM -. "ACME auto-renew" .-> Traefik
+    Browser -- "HTTPS (TLS)" --> Traefik
+    Traefik -- "/auth" --> KC
+    Traefik -- "/api/users (Bearer JWT)" --> UserSvc
+    Traefik -- "/api/chargers" --> ChargerSvc
+    Traefik -- "/api/live (SSE)" --> LiveSvc
+    UserSvc -- "JWKS verify" --> KC
+    UserSvc --> DBs
+    ChargerSvc --> DBs
+    LiveSvc --> DBs
+    ChargerSvc -- "HTTPS" --> Nobil
+    LiveSvc -. "WSS" .-> Nobil
